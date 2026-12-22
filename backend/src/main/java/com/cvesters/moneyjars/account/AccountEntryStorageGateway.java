@@ -12,7 +12,6 @@ import com.cvesters.moneyjars.account.bdo.AccountEntry;
 import com.cvesters.moneyjars.account.dao.AccountEntryDao;
 import com.cvesters.moneyjars.account.dao.AccountEntryQueryDao;
 import com.cvesters.moneyjars.common.bdo.PagedResult;
-import com.cvesters.moneyjars.common.exceptions.MissingEntityException;
 import com.cvesters.moneyjars.transaction.TransactionStorageGateway;
 import com.cvesters.moneyjars.transaction.bdo.Transaction;
 import com.cvesters.moneyjars.transaction.bdo.TransactionSearch;
@@ -33,12 +32,11 @@ public class AccountEntryStorageGateway {
 		return repository.existsByAccountId(accountId);
 	}
 
-	public AccountEntry getByAccountIdAndTransactionId(final long accountId,
-			final long transactionId) {
+	public Optional<AccountEntry> findByAccountIdAndTransactionId(
+			final long accountId, final long transactionId) {
 		return repository
 				.findByAccountIdAndTransactionId(accountId, transactionId)
-				.map(AccountEntryDao::toBdo)
-				.orElseThrow(MissingEntityException::new);
+				.map(AccountEntryDao::toBdo);
 	}
 
 	public Optional<AccountEntry> findBefore(final long accountId,

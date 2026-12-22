@@ -2,12 +2,12 @@ package com.cvesters.moneyjars.budget;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 
 import org.springframework.stereotype.Service;
 
 import com.cvesters.moneyjars.budget.bdo.BudgetLine;
 import com.cvesters.moneyjars.budget.dao.BudgetLineDao;
-import com.cvesters.moneyjars.common.exceptions.MissingEntityException;
 
 @Service
 public class BudgetLineStorageGateway {
@@ -29,10 +29,8 @@ public class BudgetLineStorageGateway {
 		return repository.existsByBudgetIdAndCategoryId(budgetId, categoryId);
 	}
 
-	public BudgetLine get(final long id) {
-		return repository.findById(id)
-				.map(BudgetLineDao::toBdo)
-				.orElseThrow(MissingEntityException::new);
+	public Optional<BudgetLine> find(final long id) {
+		return repository.findById(id).map(BudgetLineDao::toBdo);
 	}
 
 	public BudgetLine create(final BudgetLine line) {
@@ -48,14 +46,18 @@ public class BudgetLineStorageGateway {
 		Objects.requireNonNull(line);
 
 		final BudgetLineDao found = repository.findById(line.getId())
-				.orElseThrow(MissingEntityException::new);
+				.orElseThrow(IllegalArgumentException::new);
 		found.updateWith(line);
 		final BudgetLineDao updated = repository.save(found);
 
 		return updated.toBdo();
 	}
 
-	public void delete(final long id) {
-		repository.deleteById(id);
+	public void delete(final BudgetLine line) {
+		Objects.requireNonNull(line);
+
+		final BudgetLineDao found = repository.findById(line.getId())
+				.orElseThrow(IllegalArgumentException::new);
+		repository.delete(found);
 	}
 }

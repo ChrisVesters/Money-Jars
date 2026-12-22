@@ -25,7 +25,6 @@ import org.mockito.MockedStatic;
 import org.springframework.data.jpa.domain.Specification;
 
 import com.cvesters.moneyjars.common.bdo.PagedResult;
-import com.cvesters.moneyjars.common.exceptions.MissingEntityException;
 import com.cvesters.moneyjars.jar.bdo.JarEntry;
 import com.cvesters.moneyjars.jar.dao.JarEntryDao;
 import com.cvesters.moneyjars.jar.dao.JarEntryQueryDao;
@@ -68,7 +67,7 @@ class JarEntryStorageGatewayTest {
 	}
 
 	@Nested
-	class GetByJarIdAndTransactionId {
+	class FindByJarIdAndTransactionId {
 
 		@Test
 		public void found() {
@@ -82,10 +81,10 @@ class JarEntryStorageGatewayTest {
 			when(repository.findByJarIdAndTransactionId(jarId, transactionId))
 					.thenReturn(Optional.of(dao));
 
-			final JarEntry result = gateway.getByJarIdAndTransactionId(jarId,
-					transactionId);
+			final Optional<JarEntry> result = gateway
+					.findByJarIdAndTransactionId(jarId, transactionId);
 
-			assertThat(result).isSameAs(bdo);
+			assertThat(result).containsSame(bdo);
 		}
 
 		@Test
@@ -96,8 +95,10 @@ class JarEntryStorageGatewayTest {
 			when(repository.findByJarIdAndTransactionId(jarId, transactionId))
 					.thenReturn(Optional.empty());
 
-			assertThatThrownBy(() -> gateway.getByJarIdAndTransactionId(jarId,
-					transactionId)).isInstanceOf(MissingEntityException.class);
+			final Optional<JarEntry> result = gateway
+					.findByJarIdAndTransactionId(jarId, transactionId);
+
+			assertThat(result).isEmpty();
 		}
 	}
 

@@ -2,10 +2,10 @@ package com.cvesters.moneyjars.jar;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 
 import org.springframework.stereotype.Service;
 
-import com.cvesters.moneyjars.common.exceptions.MissingEntityException;
 import com.cvesters.moneyjars.jar.bdo.Jar;
 import com.cvesters.moneyjars.jar.dao.JarDao;
 
@@ -22,10 +22,8 @@ public class JarStorageGateway {
 		return jarRepository.findAll().stream().map(JarDao::toBdo).toList();
 	}
 
-	public Jar get(final long id) {
-		return jarRepository.findById(id)
-				.map(JarDao::toBdo)
-				.orElseThrow(MissingEntityException::new);
+	public Optional<Jar> find(final long id) {
+		return jarRepository.findById(id).map(JarDao::toBdo);
 	}
 
 	public Jar create(final Jar jar) {
@@ -48,9 +46,12 @@ public class JarStorageGateway {
 		return updated.toBdo();
 	}
 
-	// TODO By Id?
-	public void delete(final long id) {
-		jarRepository.deleteById(id);
+	public void delete(final Jar jar) {
+		Objects.requireNonNull(jar);
+
+		final JarDao found = jarRepository.findById(jar.getId())
+				.orElseThrow(IllegalArgumentException::new);
+		jarRepository.delete(found);
 	}
 
 }

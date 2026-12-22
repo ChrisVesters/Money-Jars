@@ -3,11 +3,14 @@ package com.cvesters.moneyjars.budget;
 import java.util.List;
 import java.util.Objects;
 
+import jakarta.transaction.Transactional;
+
 import org.springframework.stereotype.Service;
 
 import com.cvesters.moneyjars.budget.bdo.BudgetLine;
 import com.cvesters.moneyjars.budget.bdo.BudgetLineAction;
 import com.cvesters.moneyjars.common.exceptions.DuplicateEntityException;
+import com.cvesters.moneyjars.common.exceptions.MissingEntityException;
 
 @Service
 public class BudgetLineService {
@@ -22,6 +25,11 @@ public class BudgetLineService {
 		return storageGateway.getAllByBudget(budgetId);
 	}
 
+	public BudgetLine get(final long id) {
+		return storageGateway.find(id).orElseThrow(MissingEntityException::new);
+	}
+
+	@Transactional
 	public BudgetLine create(final BudgetLineAction.Create action) {
 		Objects.requireNonNull(action);
 
@@ -33,17 +41,21 @@ public class BudgetLineService {
 		return storageGateway.create(line);
 	}
 
+	@Transactional
 	public BudgetLine update(final long id,
 			final BudgetLineAction.Update action) {
 		Objects.requireNonNull(action);
 
-		final BudgetLine line = storageGateway.get(id);
+		final BudgetLine line = get(id);
 		action.applyOn(line);
 
 		return storageGateway.update(line);
 	}
 
+	@Transactional
 	public void delete(final long id) {
-		storageGateway.delete(id);
+		final BudgetLine line = get(id);
+
+		storageGateway.delete(line);
 	}
 }

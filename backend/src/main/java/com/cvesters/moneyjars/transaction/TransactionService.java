@@ -6,6 +6,7 @@ import java.util.Objects;
 import org.springframework.stereotype.Service;
 
 import com.cvesters.moneyjars.common.bdo.PagedResult;
+import com.cvesters.moneyjars.common.exceptions.MissingEntityException;
 import com.cvesters.moneyjars.transaction.bdo.Transaction;
 import com.cvesters.moneyjars.transaction.bdo.TransactionSearch;
 
@@ -29,6 +30,6 @@ public class TransactionService {
 	}
 
 	public Transaction get(final long id) {
-		return storage.get(id);
+		return storage.find(id).orElseThrow(MissingEntityException::new);
 	}
 }

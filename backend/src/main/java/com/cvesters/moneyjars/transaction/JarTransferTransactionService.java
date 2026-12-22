@@ -8,6 +8,7 @@ import jakarta.transaction.Transactional;
 
 import org.springframework.stereotype.Service;
 
+import com.cvesters.moneyjars.common.exceptions.MissingEntityException;
 import com.cvesters.moneyjars.jar.JarEntryService;
 import com.cvesters.moneyjars.transaction.bdo.JarTransferTransaction;
 import com.cvesters.moneyjars.transaction.bdo.JarTransferTransactionAction;
@@ -27,6 +28,10 @@ public class JarTransferTransactionService {
 		this.sequenceService = sequenceService;
 		this.jarEntryService = jarEntryService;
 		this.storage = storage;
+	}
+
+	public JarTransferTransaction get(final long id) {
+		return storage.find(id).orElseThrow(MissingEntityException::new);
 	}
 
 	@Transactional
@@ -56,7 +61,7 @@ public class JarTransferTransactionService {
 			final JarTransferTransactionAction.Update action) {
 		Objects.requireNonNull(action);
 
-		final JarTransferTransaction transaction = storage.get(id);
+		final JarTransferTransaction transaction = get(id);
 		jarEntryService.delete(transaction);
 
 		final LocalDate currentDate = transaction.getDate();
@@ -80,7 +85,7 @@ public class JarTransferTransactionService {
 
 	@Transactional
 	public void delete(final long id) {
-		final JarTransferTransaction transaction = storage.get(id);
+		final JarTransferTransaction transaction = get(id);
 		jarEntryService.delete(transaction);
 		storage.delete(transaction);
 	}

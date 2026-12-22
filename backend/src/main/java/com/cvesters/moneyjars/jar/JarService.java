@@ -3,8 +3,11 @@ package com.cvesters.moneyjars.jar;
 import java.util.List;
 import java.util.Objects;
 
+import jakarta.transaction.Transactional;
+
 import org.springframework.stereotype.Service;
 
+import com.cvesters.moneyjars.common.exceptions.MissingEntityException;
 import com.cvesters.moneyjars.jar.bdo.Jar;
 import com.cvesters.moneyjars.jar.bdo.JarAction;
 
@@ -22,7 +25,7 @@ public class JarService {
 	}
 
 	public Jar get(final long id) {
-		return storage.get(id);
+		return storage.find(id).orElseThrow(MissingEntityException::new);
 	}
 
 	public Jar create(final JarAction.Create action) {
@@ -32,16 +35,20 @@ public class JarService {
 		return storage.create(jar);
 	}
 
+	@Transactional
 	public Jar update(final long id, final JarAction.Update action) {
 		Objects.requireNonNull(action);
 
-		final Jar jar = storage.get(id);
+		final Jar jar = get(id);
 		action.applyOn(jar);
 
 		return storage.update(jar);
 	}
 
+	@Transactional
 	public void delete(final long id) {
-		storage.delete(id);
+		final Jar jar = get(id);
+
+		storage.delete(jar);
 	}
 }

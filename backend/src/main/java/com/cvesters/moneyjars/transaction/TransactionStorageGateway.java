@@ -11,7 +11,6 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 
 import com.cvesters.moneyjars.common.bdo.PagedResult;
-import com.cvesters.moneyjars.common.exceptions.MissingEntityException;
 import com.cvesters.moneyjars.transaction.bdo.Transaction;
 import com.cvesters.moneyjars.transaction.bdo.TransactionSearch;
 import com.cvesters.moneyjars.transaction.dao.TransactionDao;
@@ -44,10 +43,8 @@ public class TransactionStorageGateway {
 				.toList();
 	}
 
-	public Transaction get(final long id) {
-		return repository.findById(id)
-				.map(TransactionDao::toBdo)
-				.orElseThrow(MissingEntityException::new);
+	public Optional<Transaction> find(final long id) {
+		return repository.findById(id).map(TransactionDao::toBdo);
 	}
 
 	public Optional<Transaction> findFirstForDate(final LocalDate date) {

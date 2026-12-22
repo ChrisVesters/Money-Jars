@@ -2,12 +2,12 @@ package com.cvesters.moneyjars.account;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 
 import org.springframework.stereotype.Service;
 
 import com.cvesters.moneyjars.account.bdo.Account;
 import com.cvesters.moneyjars.account.dao.AccountDao;
-import com.cvesters.moneyjars.common.exceptions.MissingEntityException;
 
 @Service
 public class AccountStorageGateway {
@@ -25,10 +25,8 @@ public class AccountStorageGateway {
 				.toList();
 	}
 
-	public Account get(final long id) {
-		return accountRepository.findById(id)
-				.map(AccountDao::toBdo)
-				.orElseThrow(MissingEntityException::new);
+	public Optional<Account> find(final long id) {
+		return accountRepository.findById(id).map(AccountDao::toBdo);
 	}
 
 	public Account create(final Account account) {
@@ -51,7 +49,11 @@ public class AccountStorageGateway {
 		return updated.toBdo();
 	}
 
-	public void delete(final long id) {
-		accountRepository.deleteById(id);
+	public void delete(final Account account) {
+		Objects.requireNonNull(account);
+
+		final AccountDao found = accountRepository.findById(account.getId())
+				.orElseThrow(IllegalArgumentException::new);
+		accountRepository.delete(found);
 	}
 }

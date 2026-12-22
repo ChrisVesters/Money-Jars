@@ -23,7 +23,6 @@ import org.springframework.data.jpa.domain.Specification;
 
 import com.cvesters.moneyjars.common.bdo.PagedResult;
 import com.cvesters.moneyjars.common.bdo.Pagination;
-import com.cvesters.moneyjars.common.exceptions.MissingEntityException;
 import com.cvesters.moneyjars.transaction.bdo.PaymentTransaction;
 import com.cvesters.moneyjars.transaction.bdo.Transaction;
 import com.cvesters.moneyjars.transaction.bdo.TransactionFilter;
@@ -94,7 +93,7 @@ class TransactionStorageGatewayTest {
 	}
 
 	@Nested
-	class Get {
+	class Find {
 
 		@Test
 		void success() {
@@ -105,9 +104,9 @@ class TransactionStorageGatewayTest {
 			when(repository.findById(TRANSACTION.getId()))
 					.thenReturn(Optional.of(dao));
 
-			final var result = gateway.get(TRANSACTION.getId());
+			final var result = gateway.find(TRANSACTION.getId());
 
-			assertThat(result).isSameAs(bdo);
+			assertThat(result).containsSame(bdo);
 		}
 
 		@Test
@@ -115,8 +114,9 @@ class TransactionStorageGatewayTest {
 			when(repository.findById(TRANSACTION.getId()))
 					.thenReturn(Optional.empty());
 
-			assertThatThrownBy(() -> gateway.get(TRANSACTION.getId()))
-					.isInstanceOf(MissingEntityException.class);
+			final var result = gateway.find(TRANSACTION.getId());
+
+			assertThat(result).isEmpty();
 		}
 	}
 

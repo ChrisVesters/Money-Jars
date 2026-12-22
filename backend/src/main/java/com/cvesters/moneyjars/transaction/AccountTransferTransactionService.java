@@ -9,6 +9,7 @@ import jakarta.transaction.Transactional;
 import org.springframework.stereotype.Service;
 
 import com.cvesters.moneyjars.account.AccountEntryService;
+import com.cvesters.moneyjars.common.exceptions.MissingEntityException;
 import com.cvesters.moneyjars.transaction.bdo.AccountTransferTransaction;
 import com.cvesters.moneyjars.transaction.bdo.AccountTransferTransactionAction;
 
@@ -27,6 +28,10 @@ public class AccountTransferTransactionService {
 		this.sequenceService = sequenceService;
 		this.accountEntryService = accountEntryService;
 		this.storage = storage;
+	}
+
+	public AccountTransferTransaction get(final long id) {
+		return storage.find(id).orElseThrow(MissingEntityException::new);
 	}
 
 	@Transactional
@@ -56,7 +61,7 @@ public class AccountTransferTransactionService {
 			final AccountTransferTransactionAction.Update action) {
 		Objects.requireNonNull(action);
 
-		final AccountTransferTransaction transaction = storage.get(id);
+		final AccountTransferTransaction transaction = get(id);
 		accountEntryService.delete(transaction);
 
 		final LocalDate currentDate = transaction.getDate();
@@ -80,7 +85,7 @@ public class AccountTransferTransactionService {
 
 	@Transactional
 	public void delete(final long id) {
-		final AccountTransferTransaction transaction = storage.get(id);
+		final AccountTransferTransaction transaction = get(id);
 		accountEntryService.delete(transaction);
 		storage.delete(transaction);
 	}

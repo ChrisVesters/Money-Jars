@@ -16,7 +16,6 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
 
-import com.cvesters.moneyjars.common.exceptions.MissingEntityException;
 import com.cvesters.moneyjars.transaction.bdo.JarTransferTransaction;
 import com.cvesters.moneyjars.transaction.dao.JarTransferTransactionDao;
 
@@ -29,7 +28,7 @@ class JarTransferTransactionStorageGatewayTest {
 			repository);
 
 	@Nested
-	class Get {
+	class Find {
 
 		@Test
 		void success() {
@@ -40,9 +39,9 @@ class JarTransferTransactionStorageGatewayTest {
 			when(repository.findById(TRANSACTION.getId()))
 					.thenReturn(Optional.of(dao));
 
-			final var result = gateway.get(TRANSACTION.getId());
+			final var result = gateway.find(TRANSACTION.getId());
 
-			assertThat(result).isSameAs(bdo);
+			assertThat(result).containsSame(bdo);
 		}
 
 		@Test
@@ -50,8 +49,9 @@ class JarTransferTransactionStorageGatewayTest {
 			final long id = TRANSACTION.getId();
 			when(repository.findById(id)).thenReturn(Optional.empty());
 
-			assertThatThrownBy(() -> gateway.get(id))
-					.isInstanceOf(MissingEntityException.class);
+			final var result = gateway.find(id);
+
+			assertThat(result).isEmpty();
 		}
 	}
 
@@ -127,7 +127,7 @@ class JarTransferTransactionStorageGatewayTest {
 			when(update.getId()).thenReturn(TRANSACTION.getId());
 
 			assertThatThrownBy(() -> gateway.update(update))
-					.isInstanceOf(MissingEntityException.class);
+					.isInstanceOf(IllegalArgumentException.class);
 		}
 
 		@Test
@@ -163,7 +163,7 @@ class JarTransferTransactionStorageGatewayTest {
 			when(transaction.getId()).thenReturn(TRANSACTION.getId());
 
 			assertThatThrownBy(() -> gateway.delete(transaction))
-					.isInstanceOf(MissingEntityException.class);
+					.isInstanceOf(IllegalArgumentException.class);
 
 			verify(repository, never()).delete(any());
 		}

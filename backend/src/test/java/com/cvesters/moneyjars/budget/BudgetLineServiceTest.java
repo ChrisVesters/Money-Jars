@@ -2,14 +2,16 @@ package com.cvesters.moneyjars.budget;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.Mockito.inOrder;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import java.util.List;
+import java.util.Optional;
 
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -18,6 +20,7 @@ import org.mockito.InOrder;
 import com.cvesters.moneyjars.budget.bdo.BudgetLine;
 import com.cvesters.moneyjars.budget.bdo.BudgetLineAction;
 import com.cvesters.moneyjars.common.exceptions.DuplicateEntityException;
+import com.cvesters.moneyjars.common.exceptions.MissingEntityException;
 
 class BudgetLineServiceTest {
 
@@ -40,6 +43,28 @@ class BudgetLineServiceTest {
 			final List<BudgetLine> result = service.getAllByBudget(BUDGET_ID);
 
 			assertThat(result).containsExactly(expected);
+		}
+	}
+
+	@Nested
+	class Get {
+
+		@Test
+		void success() {
+			final BudgetLine expected = mock();
+			when(storage.find(LINE_ID)).thenReturn(Optional.of(expected));
+
+			final BudgetLine result = service.get(LINE_ID);
+
+			assertThat(result).isSameAs(expected);
+		}
+
+		@Test
+		void notFound() {
+			when(storage.find(LINE_ID)).thenReturn(Optional.empty());
+
+			assertThatThrownBy(() -> service.get(LINE_ID))
+					.isInstanceOf(MissingEntityException.class);
 		}
 	}
 
@@ -96,7 +121,7 @@ class BudgetLineServiceTest {
 			final BudgetLineAction.Update action = mock();
 			final BudgetLine existing = mock();
 			final BudgetLine updated = mock();
-			when(storage.get(LINE_ID)).thenReturn(existing);
+			when(storage.find(LINE_ID)).thenReturn(Optional.of(existing));
 			when(storage.update(existing)).thenReturn(updated);
 
 			final BudgetLine result = service.update(LINE_ID, action);
@@ -104,7 +129,7 @@ class BudgetLineServiceTest {
 			assertThat(result).isSameAs(updated);
 
 			final InOrder inOrder = inOrder(storage, action);
-			inOrder.verify(storage).get(LINE_ID);
+			inOrder.verify(storage).find(LINE_ID);
 			inOrder.verify(action).applyOn(existing);
 			inOrder.verify(storage).update(existing);
 		}
@@ -121,9 +146,25 @@ class BudgetLineServiceTest {
 
 		@Test
 		void success() {
+			final BudgetLine existing = mock();
+			when(storage.find(LINE_ID)).thenReturn(Optional.of(existing));
+
 			service.delete(LINE_ID);
 
-			verify(storage).delete(LINE_ID);
+			final InOrder inOrder = inOrder(storage);
+			inOrder.verify(storage).find(LINE_ID);
+			inOrder.verify(storage).delete(existing);
+		}
+
+		@Test
+		void notFound() {
+			when(storage.find(LINE_ID)).thenReturn(Optional.empty());
+
+			assertThatThrownBy(() -> service.delete(LINE_ID))
+					.isInstanceOf(MissingEntityException.class);
+
+			verify(storage).find(LINE_ID);
+			verifyNoMoreInteractions(storage);
 		}
 	}
 }

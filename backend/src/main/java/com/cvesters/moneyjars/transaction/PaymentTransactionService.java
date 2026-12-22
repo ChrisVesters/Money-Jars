@@ -10,6 +10,7 @@ import jakarta.transaction.Transactional;
 import org.springframework.stereotype.Service;
 
 import com.cvesters.moneyjars.account.AccountEntryService;
+import com.cvesters.moneyjars.common.exceptions.MissingEntityException;
 import com.cvesters.moneyjars.jar.JarEntryService;
 import com.cvesters.moneyjars.transaction.bdo.PaymentTransaction;
 import com.cvesters.moneyjars.transaction.bdo.PaymentTransactionAction;
@@ -51,6 +52,10 @@ public class PaymentTransactionService {
 		return storage.getCategoryTotalsInPeriod(start, end);
 	}
 
+	public PaymentTransaction get(final long id) {
+		return storage.find(id).orElseThrow(MissingEntityException::new);
+	}
+
 	@Transactional
 	public PaymentTransaction create(
 			final PaymentTransactionAction.Create action) {
@@ -83,7 +88,7 @@ public class PaymentTransactionService {
 			final PaymentTransactionAction.Update action) {
 		Objects.requireNonNull(action);
 
-		final PaymentTransaction transaction = storage.get(id);
+		final PaymentTransaction transaction = get(id);
 		jarEntryService.delete(transaction);
 		accountEntryService.delete(transaction);
 
@@ -112,7 +117,7 @@ public class PaymentTransactionService {
 
 	@Transactional
 	public void delete(final long id) {
-		final PaymentTransaction transaction = storage.get(id);
+		final PaymentTransaction transaction = get(id);
 		jarEntryService.delete(transaction);
 		accountEntryService.delete(transaction);
 		storage.delete(transaction);

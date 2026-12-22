@@ -11,6 +11,7 @@ import jakarta.transaction.Transactional;
 import org.springframework.stereotype.Service;
 
 import com.cvesters.moneyjars.common.bdo.PagedResult;
+import com.cvesters.moneyjars.common.exceptions.MissingEntityException;
 import com.cvesters.moneyjars.jar.bdo.JarEntry;
 import com.cvesters.moneyjars.transaction.bdo.JarTransferTransaction;
 import com.cvesters.moneyjars.transaction.bdo.PaymentTransaction;
@@ -116,8 +117,9 @@ public class JarEntryService {
 		final LocalDate date = transaction.getDate();
 		final int sequence = transaction.getSequence();
 
-		final JarEntry entry = gateway.getByJarIdAndTransactionId(jarId,
-				transactionId);
+		final JarEntry entry = gateway
+				.findByJarIdAndTransactionId(jarId, transactionId)
+				.orElseThrow(MissingEntityException::new);
 
 		final BigDecimal amount = entry.getAmount().negate();
 
