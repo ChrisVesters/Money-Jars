@@ -9,6 +9,8 @@ import jakarta.transaction.Transactional;
 import org.springframework.stereotype.Service;
 
 import com.cvesters.moneyjars.account.AccountEntryService;
+import com.cvesters.moneyjars.account.AccountService;
+import com.cvesters.moneyjars.account.bdo.Account;
 import com.cvesters.moneyjars.common.exceptions.MissingEntityException;
 import com.cvesters.moneyjars.transaction.bdo.AccountTransferTransaction;
 import com.cvesters.moneyjars.transaction.bdo.AccountTransferTransactionAction;
@@ -17,15 +19,18 @@ import com.cvesters.moneyjars.transaction.bdo.AccountTransferTransactionAction;
 public class AccountTransferTransactionService {
 
 	private final TransactionSequenceService sequenceService;
+	private final AccountService accountService;
 	private final AccountEntryService accountEntryService;
 
 	private final AccountTransferTransactionStorageGateway storage;
 
 	public AccountTransferTransactionService(
 			final TransactionSequenceService sequenceService,
+			final AccountService accountService,
 			final AccountEntryService accountEntryService,
 			final AccountTransferTransactionStorageGateway storage) {
 		this.sequenceService = sequenceService;
+		this.accountService = accountService;
 		this.accountEntryService = accountEntryService;
 		this.storage = storage;
 	}
@@ -39,13 +44,16 @@ public class AccountTransferTransactionService {
 			final AccountTransferTransactionAction.Create action) {
 		Objects.requireNonNull(action);
 
+		final Account sourceAccount = accountService.get(action.sourceAccountId());
+		final Account targetAccount = accountService.get(action.targetAccountId());
+
 		final LocalDate date = action.date();
 		final int sequence = sequenceService.getNextSequence(date);
 
 		final BigDecimal amount = action.amount();
 		final String description = action.description();
-		final long sourceAccountId = action.sourceAccountId();
-		final long targetAccountId = action.targetAccountId();
+		final long sourceAccountId = sourceAccount.getId();
+		final long targetAccountId = targetAccount.getId();
 
 		final var transaction = new AccountTransferTransaction(date, sequence,
 				amount, description, sourceAccountId, targetAccountId);
@@ -62,6 +70,9 @@ public class AccountTransferTransactionService {
 		Objects.requireNonNull(action);
 
 		final AccountTransferTransaction transaction = get(id);
+		final Account sourceAccount = accountService.get(action.sourceAccountId());
+		final Account targetAccount = accountService.get(action.targetAccountId());
+
 		accountEntryService.delete(transaction);
 
 		final LocalDate currentDate = transaction.getDate();
@@ -74,8 +85,8 @@ public class AccountTransferTransactionService {
 
 		transaction.setAmount(action.amount());
 		transaction.setDescription(action.description());
-		transaction.setSourceAccountId(action.sourceAccountId());
-		transaction.setTargetAccountId(action.targetAccountId());
+		transaction.setSourceAccountId(sourceAccount.getId());
+		transaction.setTargetAccountId(targetAccount.getId());
 
 		final AccountTransferTransaction updated = storage.update(transaction);
 		accountEntryService.create(updated);

@@ -9,6 +9,7 @@ import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
@@ -21,9 +22,12 @@ import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
 
 import com.cvesters.moneyjars.account.AccountEntryService;
+import com.cvesters.moneyjars.account.AccountService;
+import com.cvesters.moneyjars.category.CategoryService;
 import com.cvesters.moneyjars.category.TestCategory;
 import com.cvesters.moneyjars.common.exceptions.MissingEntityException;
 import com.cvesters.moneyjars.jar.JarEntryService;
+import com.cvesters.moneyjars.jar.JarService;
 import com.cvesters.moneyjars.transaction.bdo.PaymentTransaction;
 import com.cvesters.moneyjars.transaction.bdo.PaymentTransactionAction;
 import com.cvesters.moneyjars.transaction.bdo.PaymentTransactionCategoryTotal;
@@ -33,12 +37,16 @@ import com.cvesters.moneyjars.transaction.bdo.PaymentTransactionFilter;
 class PaymentTransactionServiceTest {
 
 	private final TransactionSequenceService sequenceService = mock();
+	private final JarService jarService = mock();
+	private final AccountService accountService = mock();
+	private final CategoryService categoryService = mock();
 	private final JarEntryService jarEntryService = mock();
 	private final AccountEntryService accountEntryService = mock();
 	private final PaymentTransactionStorageGateway storage = mock();
 
 	private final PaymentTransactionService service = new PaymentTransactionService(
-			sequenceService, jarEntryService, accountEntryService, storage);
+			sequenceService, jarService, accountService, categoryService,
+			jarEntryService, accountEntryService, storage);
 
 	@Nested
 	class Exists {
@@ -169,6 +177,12 @@ class PaymentTransactionServiceTest {
 				return true;
 			}))).thenReturn(created);
 
+			when(jarService.get(jarId)).thenReturn(TRANSACTION.getJar().bdo());
+			when(accountService.get(accountId))
+					.thenReturn(TRANSACTION.getAccount().bdo());
+			when(categoryService.get(categoryId))
+					.thenReturn(TRANSACTION.getCategory().bdo());
+
 			final var result = service.create(action);
 
 			assertThat(result).isSameAs(created);
@@ -177,9 +191,91 @@ class PaymentTransactionServiceTest {
 		}
 
 		@Test
+		void withoutCategory() {
+			final var transaction = TestPaymentTransaction.CAFE;
+			final long jarId = transaction.getJar().getId();
+			final long accountId = transaction.getAccount().getId();
+			final var action = createAction(transaction);
+
+			when(jarService.get(jarId)).thenReturn(transaction.getJar().bdo());
+			when(accountService.get(accountId))
+					.thenReturn(transaction.getAccount().bdo());
+			when(sequenceService.getNextSequence(transaction.getDate()))
+					.thenReturn(4);
+
+			final PaymentTransaction created = mock();
+			when(storage.create(argThat(t -> {
+				assertThat(t.getJarId()).isEqualTo(jarId);
+				assertThat(t.getAccountId()).isEqualTo(accountId);
+				assertThat(t.getCategoryId()).isNull();
+				return true;
+			}))).thenReturn(created);
+
+			final var result = service.create(action);
+
+			assertThat(result).isSameAs(created);
+			verifyNoInteractions(categoryService);
+		}
+
+		@Test
+		void jarNotFound() {
+			final var action = createAction(TRANSACTION);
+			when(jarService.get(TRANSACTION.getJar().getId()))
+					.thenThrow(MissingEntityException.class);
+
+			assertThatThrownBy(() -> service.create(action))
+					.isInstanceOf(MissingEntityException.class);
+
+			verifyNoInteractions(sequenceService, storage, jarEntryService,
+					accountEntryService);
+		}
+
+		@Test
+		void accountNotFound() {
+			final var action = createAction(TRANSACTION);
+			when(jarService.get(TRANSACTION.getJar().getId()))
+					.thenReturn(TRANSACTION.getJar().bdo());
+			when(accountService.get(TRANSACTION.getAccount().getId()))
+					.thenThrow(MissingEntityException.class);
+
+			assertThatThrownBy(() -> service.create(action))
+					.isInstanceOf(MissingEntityException.class);
+
+			verifyNoInteractions(sequenceService, storage, jarEntryService,
+					accountEntryService);
+		}
+
+		@Test
+		void categoryNotFound() {
+			final var action = createAction(TRANSACTION);
+			when(jarService.get(TRANSACTION.getJar().getId()))
+					.thenReturn(TRANSACTION.getJar().bdo());
+			when(accountService.get(TRANSACTION.getAccount().getId()))
+					.thenReturn(TRANSACTION.getAccount().bdo());
+			when(categoryService.get(TRANSACTION.getCategoryId()))
+					.thenThrow(MissingEntityException.class);
+
+			assertThatThrownBy(() -> service.create(action))
+					.isInstanceOf(MissingEntityException.class);
+
+			verifyNoInteractions(sequenceService, storage, jarEntryService,
+					accountEntryService);
+		}
+
+		@Test
 		void actionNull() {
 			assertThatThrownBy(() -> service.create(null))
 					.isInstanceOf(NullPointerException.class);
+		}
+
+		private static PaymentTransactionAction.Create createAction(
+				final TestPaymentTransaction transaction) {
+			return new PaymentTransactionAction.Create(transaction.getDate(),
+					transaction.getAmount(), transaction.getDescription(),
+					transaction.getJar().getId(),
+					transaction.getAccount().getId(),
+					transaction.getCategoryId(), transaction.getCounterparty(),
+					transaction.getDirection());
 		}
 	}
 
@@ -211,6 +307,12 @@ class PaymentTransactionServiceTest {
 			final PaymentTransaction updated = mock();
 			when(storage.find(id)).thenReturn(Optional.of(existing));
 			when(storage.update(existing)).thenReturn(updated);
+
+			when(jarService.get(jarId)).thenReturn(TRANSACTION.getJar().bdo());
+			when(accountService.get(accountId))
+					.thenReturn(TRANSACTION.getAccount().bdo());
+			when(categoryService.get(categoryId))
+					.thenReturn(TRANSACTION.getCategory().bdo());
 
 			final var result = service.update(id, action);
 
@@ -264,6 +366,12 @@ class PaymentTransactionServiceTest {
 			when(storage.find(id)).thenReturn(Optional.of(existing));
 			when(storage.update(existing)).thenReturn(updated);
 
+			when(jarService.get(jarId)).thenReturn(TRANSACTION.getJar().bdo());
+			when(accountService.get(accountId))
+					.thenReturn(TRANSACTION.getAccount().bdo());
+			when(categoryService.get(categoryId))
+					.thenReturn(TRANSACTION.getCategory().bdo());
+
 			final var result = service.update(id, action);
 
 			assertThat(result).isSameAs(updated);
@@ -288,11 +396,80 @@ class PaymentTransactionServiceTest {
 		}
 
 		@Test
+		void jarNotFound() {
+			final long id = TRANSACTION.getId();
+			final var action = updateAction();
+
+			final PaymentTransaction existing = mock();
+			when(storage.find(id)).thenReturn(Optional.of(existing));
+			when(jarService.get(TRANSACTION.getJar().getId()))
+					.thenThrow(MissingEntityException.class);
+
+			assertThatThrownBy(() -> service.update(id, action))
+					.isInstanceOf(MissingEntityException.class);
+
+			verifyNoInteractions(sequenceService, jarEntryService,
+					accountEntryService);
+			verify(storage, never()).update(existing);
+		}
+
+		@Test
+		void accountNotFound() {
+			final long id = TRANSACTION.getId();
+			final var action = updateAction();
+
+			final PaymentTransaction existing = mock();
+			when(storage.find(id)).thenReturn(Optional.of(existing));
+			when(jarService.get(TRANSACTION.getJar().getId()))
+					.thenReturn(TRANSACTION.getJar().bdo());
+			when(accountService.get(TRANSACTION.getAccount().getId()))
+					.thenThrow(MissingEntityException.class);
+
+			assertThatThrownBy(() -> service.update(id, action))
+					.isInstanceOf(MissingEntityException.class);
+
+			verifyNoInteractions(sequenceService, jarEntryService,
+					accountEntryService);
+			verify(storage, never()).update(existing);
+		}
+
+		@Test
+		void categoryNotFound() {
+			final long id = TRANSACTION.getId();
+			final var action = updateAction();
+
+			final PaymentTransaction existing = mock();
+			when(storage.find(id)).thenReturn(Optional.of(existing));
+			when(jarService.get(TRANSACTION.getJar().getId()))
+					.thenReturn(TRANSACTION.getJar().bdo());
+			when(accountService.get(TRANSACTION.getAccount().getId()))
+					.thenReturn(TRANSACTION.getAccount().bdo());
+			when(categoryService.get(TRANSACTION.getCategoryId()))
+					.thenThrow(MissingEntityException.class);
+
+			assertThatThrownBy(() -> service.update(id, action))
+					.isInstanceOf(MissingEntityException.class);
+
+			verifyNoInteractions(sequenceService, jarEntryService,
+					accountEntryService);
+			verify(storage, never()).update(existing);
+		}
+
+		@Test
 		void actionNull() {
 			final long id = TRANSACTION.getId();
 
 			assertThatThrownBy(() -> service.update(id, null))
 					.isInstanceOf(NullPointerException.class);
+		}
+
+		private static PaymentTransactionAction.Update updateAction() {
+			return new PaymentTransactionAction.Update(TRANSACTION.getDate(),
+					TRANSACTION.getAmount(), TRANSACTION.getDescription(),
+					TRANSACTION.getJar().getId(),
+					TRANSACTION.getAccount().getId(),
+					TRANSACTION.getCategoryId(), TRANSACTION.getCounterparty(),
+					TRANSACTION.getDirection());
 		}
 	}
 

@@ -14,17 +14,20 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
 
 import com.cvesters.moneyjars.account.bdo.AccountBalanceHistory;
+import com.cvesters.moneyjars.common.exceptions.MissingEntityException;
 
 class AccountBalanceServiceTest {
 
+	private final AccountService accountService = mock();
 	private final AccountEntryStorageGateway gateway = mock();
 	private final AccountBalanceService service = new AccountBalanceService(
-			gateway);
+			accountService, gateway);
 
 	@Nested
 	class GetHistoryList {
@@ -48,6 +51,9 @@ class AccountBalanceServiceTest {
 			when(gateway.findBefore(first.getId(), lastMonth))
 					.thenReturn(Optional.of(testEntry.bdo()));
 
+			when(accountService.get(first.getId())).thenReturn(first.bdo());
+			when(accountService.get(second.getId())).thenReturn(second.bdo());
+
 			final List<AccountBalanceHistory> result = service
 					.getHistory(List.of(first.getId(), second.getId()));
 
@@ -59,6 +65,17 @@ class AccountBalanceServiceTest {
 				assertThat(history.getAccountId()).isEqualTo(second.getId());
 				assertThat(history.getSnapshots()).isEmpty();
 			});
+		}
+
+		@Test
+		void notFound() {
+			final long id = TestAccount.CHECKING.getId();
+			when(accountService.get(id))
+					.thenThrow(MissingEntityException.class);
+
+			assertThatThrownBy(() -> service.getHistory(List.of(id)))
+					.isInstanceOf(MissingEntityException.class);
+			verifyNoInteractions(gateway);
 		}
 
 		@Test
@@ -88,6 +105,11 @@ class AccountBalanceServiceTest {
 				.withDayOfMonth(1);
 		private final LocalDate lastMonth = LocalDate.now().withDayOfMonth(1);
 
+		@BeforeEach
+		void setUp() {
+			when(accountService.get(ACCOUNT.getId())).thenReturn(ACCOUNT.bdo());
+		}
+
 		@Test
 		void success() {
 			service.getHistory(ACCOUNT.getId());
@@ -99,6 +121,16 @@ class AccountBalanceServiceTest {
 								firstMonth.plusMonths(month));
 			}
 			inOrder.verifyNoMoreInteractions();
+		}
+
+		@Test
+		void notFound() {
+			when(accountService.get(ACCOUNT.getId()))
+					.thenThrow(MissingEntityException.class);
+
+			assertThatThrownBy(() -> service.getHistory(ACCOUNT.getId()))
+					.isInstanceOf(MissingEntityException.class);
+			verifyNoInteractions(gateway);
 		}
 
 		@Test
@@ -188,6 +220,8 @@ class AccountBalanceServiceTest {
 		@Test
 		void negativeBalance() {
 			final TestAccount creditCard = TestAccount.CREDIT_CARD;
+			when(accountService.get(creditCard.getId()))
+					.thenReturn(creditCard.bdo());
 			final TestAccountEntry testEntry = TestAccountEntry.CREDIT_CARD_FUEL;
 			when(gateway.findBefore(creditCard.getId(), lastMonth))
 					.thenReturn(Optional.of(testEntry.bdo()));

@@ -14,16 +14,20 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
 
+import com.cvesters.moneyjars.common.exceptions.MissingEntityException;
 import com.cvesters.moneyjars.jar.bdo.JarBalanceHistory;
 
 class JarBalanceServiceTest {
 
+	private final JarService jarService = mock();
 	private final JarEntryStorageGateway gateway = mock();
-	private final JarBalanceService service = new JarBalanceService(gateway);
+	private final JarBalanceService service = new JarBalanceService(
+			jarService, gateway);
 
 	@Nested
 	class GetHistoryList {
@@ -47,6 +51,9 @@ class JarBalanceServiceTest {
 			when(gateway.findBefore(first.getId(), lastMonth))
 					.thenReturn(Optional.of(testEntry.bdo()));
 
+			when(jarService.get(first.getId())).thenReturn(first.bdo());
+			when(jarService.get(second.getId())).thenReturn(second.bdo());
+
 			final List<JarBalanceHistory> result = service
 					.getHistory(List.of(first.getId(), second.getId()));
 
@@ -58,6 +65,16 @@ class JarBalanceServiceTest {
 				assertThat(history.getJarId()).isEqualTo(second.getId());
 				assertThat(history.getSnapshots()).isEmpty();
 			});
+		}
+
+		@Test
+		void notFound() {
+			final long id = TestJar.HOUSEHOLD.getId();
+			when(jarService.get(id)).thenThrow(MissingEntityException.class);
+
+			assertThatThrownBy(() -> service.getHistory(List.of(id)))
+					.isInstanceOf(MissingEntityException.class);
+			verifyNoInteractions(gateway);
 		}
 
 		@Test
@@ -87,6 +104,11 @@ class JarBalanceServiceTest {
 				.withDayOfMonth(1);
 		private final LocalDate lastMonth = LocalDate.now().withDayOfMonth(1);
 
+		@BeforeEach
+		void setUp() {
+			when(jarService.get(JAR.getId())).thenReturn(JAR.bdo());
+		}
+
 		@Test
 		void success() {
 			service.getHistory(JAR.getId());
@@ -97,6 +119,16 @@ class JarBalanceServiceTest {
 						.findBefore(JAR.getId(), firstMonth.plusMonths(month));
 			}
 			inOrder.verifyNoMoreInteractions();
+		}
+
+		@Test
+		void notFound() {
+			when(jarService.get(JAR.getId()))
+					.thenThrow(MissingEntityException.class);
+
+			assertThatThrownBy(() -> service.getHistory(JAR.getId()))
+					.isInstanceOf(MissingEntityException.class);
+			verifyNoInteractions(gateway);
 		}
 
 		@Test

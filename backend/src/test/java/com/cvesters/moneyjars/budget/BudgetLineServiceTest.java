@@ -7,6 +7,7 @@ import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
@@ -19,6 +20,7 @@ import org.mockito.InOrder;
 
 import com.cvesters.moneyjars.budget.bdo.BudgetLine;
 import com.cvesters.moneyjars.budget.bdo.BudgetLineAction;
+import com.cvesters.moneyjars.category.CategoryService;
 import com.cvesters.moneyjars.common.exceptions.DuplicateEntityException;
 import com.cvesters.moneyjars.common.exceptions.MissingEntityException;
 
@@ -26,8 +28,11 @@ class BudgetLineServiceTest {
 
 	private static final long LINE_ID = 1L;
 
+	private final BudgetService budgetService = mock();
+	private final CategoryService categoryService = mock();
 	private final BudgetLineStorageGateway storage = mock();
-	private final BudgetLineService service = new BudgetLineService(storage);
+	private final BudgetLineService service = new BudgetLineService(
+			budgetService, categoryService, storage);
 
 	@Nested
 	class GetAllByBudget {
@@ -80,6 +85,10 @@ class BudgetLineServiceTest {
 			final BudgetLineAction.Create action = mock();
 			when(action.budgetId()).thenReturn(BUDGET_ID);
 			when(action.categoryId()).thenReturn(CATEGORY_ID);
+			when(budgetService.get(BUDGET_ID))
+					.thenReturn(LINE.getBudget().bdo());
+			when(categoryService.get(CATEGORY_ID))
+					.thenReturn(LINE.getCategory().bdo());
 			when(storage.exists(BUDGET_ID, CATEGORY_ID)).thenReturn(false);
 
 			final BudgetLine create = mock();
@@ -98,12 +107,46 @@ class BudgetLineServiceTest {
 			final BudgetLineAction.Create action = mock();
 			when(action.budgetId()).thenReturn(BUDGET_ID);
 			when(action.categoryId()).thenReturn(CATEGORY_ID);
+			when(budgetService.get(BUDGET_ID))
+					.thenReturn(LINE.getBudget().bdo());
+			when(categoryService.get(CATEGORY_ID))
+					.thenReturn(LINE.getCategory().bdo());
 			when(storage.exists(BUDGET_ID, CATEGORY_ID)).thenReturn(true);
 
 			assertThatThrownBy(() -> service.create(action))
 					.isInstanceOf(DuplicateEntityException.class);
 
 			verify(storage, never()).create(any());
+		}
+
+		@Test
+		void budgetNotFound() {
+			final BudgetLineAction.Create action = mock();
+			when(action.budgetId()).thenReturn(BUDGET_ID);
+			when(action.categoryId()).thenReturn(CATEGORY_ID);
+			when(budgetService.get(BUDGET_ID))
+					.thenThrow(MissingEntityException.class);
+
+			assertThatThrownBy(() -> service.create(action))
+					.isInstanceOf(MissingEntityException.class);
+
+			verifyNoInteractions(storage);
+		}
+
+		@Test
+		void categoryNotFound() {
+			final BudgetLineAction.Create action = mock();
+			when(action.budgetId()).thenReturn(BUDGET_ID);
+			when(action.categoryId()).thenReturn(CATEGORY_ID);
+			when(budgetService.get(BUDGET_ID))
+					.thenReturn(LINE.getBudget().bdo());
+			when(categoryService.get(CATEGORY_ID))
+					.thenThrow(MissingEntityException.class);
+
+			assertThatThrownBy(() -> service.create(action))
+					.isInstanceOf(MissingEntityException.class);
+
+			verifyNoInteractions(storage);
 		}
 
 		@Test
