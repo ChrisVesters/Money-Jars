@@ -6,11 +6,13 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import java.util.List;
+import java.util.Optional;
 
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 import com.cvesters.moneyjars.common.bdo.PagedResult;
+import com.cvesters.moneyjars.common.exceptions.MissingEntityException;
 import com.cvesters.moneyjars.transaction.bdo.PaymentTransaction;
 import com.cvesters.moneyjars.transaction.bdo.Transaction;
 import com.cvesters.moneyjars.transaction.bdo.TransactionSearch;
@@ -63,11 +65,20 @@ class TransactionServiceTest {
 		@Test
 		void success() {
 			final PaymentTransaction expected = mock();
-			when(storage.get(TRANSACTION_ID)).thenReturn(expected);
+			when(storage.find(TRANSACTION_ID))
+					.thenReturn(Optional.of(expected));
 
 			final var result = service.get(TRANSACTION_ID);
 
 			assertThat(result).isSameAs(expected);
+		}
+
+		@Test
+		void notFound() {
+			when(storage.find(TRANSACTION_ID)).thenReturn(Optional.empty());
+
+			assertThatThrownBy(() -> service.get(TRANSACTION_ID))
+					.isInstanceOf(MissingEntityException.class);
 		}
 	}
 }

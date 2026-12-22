@@ -5,9 +5,11 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import java.util.List;
+import java.util.Optional;
 
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -15,6 +17,7 @@ import org.mockito.InOrder;
 
 import com.cvesters.moneyjars.budget.bdo.Budget;
 import com.cvesters.moneyjars.budget.bdo.BudgetAction;
+import com.cvesters.moneyjars.common.exceptions.MissingEntityException;
 
 class BudgetServiceTest {
 
@@ -43,11 +46,19 @@ class BudgetServiceTest {
 		@Test
 		void success() {
 			final Budget expected = mock();
-			when(storage.get(BUDGET_ID)).thenReturn(expected);
+			when(storage.find(BUDGET_ID)).thenReturn(Optional.of(expected));
 
 			final Budget result = service.get(BUDGET_ID);
 
 			assertThat(result).isSameAs(expected);
+		}
+
+		@Test
+		void notFound() {
+			when(storage.find(BUDGET_ID)).thenReturn(Optional.empty());
+
+			assertThatThrownBy(() -> service.get(BUDGET_ID))
+					.isInstanceOf(MissingEntityException.class);
 		}
 	}
 
@@ -85,7 +96,7 @@ class BudgetServiceTest {
 			final BudgetAction.Update action = mock();
 			final Budget existing = mock();
 			final Budget updated = mock();
-			when(storage.get(BUDGET_ID)).thenReturn(existing);
+			when(storage.find(BUDGET_ID)).thenReturn(Optional.of(existing));
 			when(storage.update(existing)).thenReturn(updated);
 
 			final Budget result = service.update(BUDGET_ID, action);
@@ -93,7 +104,7 @@ class BudgetServiceTest {
 			assertThat(result).isSameAs(updated);
 
 			final InOrder inOrder = inOrder(storage, action);
-			inOrder.verify(storage).get(BUDGET_ID);
+			inOrder.verify(storage).find(BUDGET_ID);
 			inOrder.verify(action).applyOn(existing);
 			inOrder.verify(storage).update(existing);
 		}
@@ -112,9 +123,25 @@ class BudgetServiceTest {
 
 		@Test
 		void success() {
+			final Budget existing = mock();
+			when(storage.find(BUDGET_ID)).thenReturn(Optional.of(existing));
+
 			service.delete(BUDGET_ID);
 
-			verify(storage).delete(BUDGET_ID);
+			final InOrder inOrder = inOrder(storage);
+			inOrder.verify(storage).find(BUDGET_ID);
+			inOrder.verify(storage).delete(existing);
+		}
+
+		@Test
+		void notFound() {
+			when(storage.find(BUDGET_ID)).thenReturn(Optional.empty());
+
+			assertThatThrownBy(() -> service.delete(BUDGET_ID))
+					.isInstanceOf(MissingEntityException.class);
+
+			verify(storage).find(BUDGET_ID);
+			verifyNoMoreInteractions(storage);
 		}
 	}
 }

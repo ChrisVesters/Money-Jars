@@ -581,8 +581,8 @@ class AccountEntryServiceTest {
 			final AccountEntry entry = mock();
 			when(entry.getAmount()).thenReturn(TRANSACTION.getAmount());
 
-			when(gateway.getByAccountIdAndTransactionId(accountId,
-					TRANSACTION.getId())).thenReturn(entry);
+			when(gateway.findByAccountIdAndTransactionId(accountId,
+					TRANSACTION.getId())).thenReturn(Optional.of(entry));
 			when(gateway.getAllAfter(accountId, date, sequence))
 					.thenReturn(Collections.emptyList());
 
@@ -608,8 +608,8 @@ class AccountEntryServiceTest {
 			final AccountEntry next2 = mock();
 			final List<AccountEntry> nextEntries = List.of(next1, next2);
 
-			when(gateway.getByAccountIdAndTransactionId(accountId,
-					TRANSACTION.getId())).thenReturn(entry);
+			when(gateway.findByAccountIdAndTransactionId(accountId,
+					TRANSACTION.getId())).thenReturn(Optional.of(entry));
 			when(gateway.getAllAfter(accountId, date, sequence))
 					.thenReturn(nextEntries);
 
@@ -641,8 +641,8 @@ class AccountEntryServiceTest {
 			final AccountEntry next2 = mock();
 			final List<AccountEntry> nextEntries = List.of(next1, next2);
 
-			when(gateway.getByAccountIdAndTransactionId(accountId,
-					testTransaction.getId())).thenReturn(entry);
+			when(gateway.findByAccountIdAndTransactionId(accountId,
+					testTransaction.getId())).thenReturn(Optional.of(entry));
 			when(gateway.getAllAfter(accountId, date, sequence))
 					.thenReturn(nextEntries);
 
@@ -686,12 +686,12 @@ class AccountEntryServiceTest {
 			final AccountEntry targetEntry = mock();
 			when(targetEntry.getAmount()).thenReturn(TRANSACTION.getAmount());
 
-			when(gateway.getByAccountIdAndTransactionId(sourceAccountId,
-					TRANSACTION.getId())).thenReturn(sourceEntry);
+			when(gateway.findByAccountIdAndTransactionId(sourceAccountId,
+					TRANSACTION.getId())).thenReturn(Optional.of(sourceEntry));
 			when(gateway.getAllAfter(sourceAccountId, date, sequence))
 					.thenReturn(Collections.emptyList());
-			when(gateway.getByAccountIdAndTransactionId(targetAccountId,
-					TRANSACTION.getId())).thenReturn(targetEntry);
+			when(gateway.findByAccountIdAndTransactionId(targetAccountId,
+					TRANSACTION.getId())).thenReturn(Optional.of(targetEntry));
 			when(gateway.getAllAfter(targetAccountId, date, sequence))
 					.thenReturn(Collections.emptyList());
 
@@ -728,12 +728,12 @@ class AccountEntryServiceTest {
 			final List<AccountEntry> targetNextEntries = List.of(targetNext1,
 					targetNext2);
 
-			when(gateway.getByAccountIdAndTransactionId(sourceAccountId,
-					TRANSACTION.getId())).thenReturn(sourceEntry);
+			when(gateway.findByAccountIdAndTransactionId(sourceAccountId,
+					TRANSACTION.getId())).thenReturn(Optional.of(sourceEntry));
 			when(gateway.getAllAfter(sourceAccountId, date, sequence))
 					.thenReturn(sourceNextEntries);
-			when(gateway.getByAccountIdAndTransactionId(targetAccountId,
-					TRANSACTION.getId())).thenReturn(targetEntry);
+			when(gateway.findByAccountIdAndTransactionId(targetAccountId,
+					TRANSACTION.getId())).thenReturn(Optional.of(targetEntry));
 			when(gateway.getAllAfter(targetAccountId, date, sequence))
 					.thenReturn(targetNextEntries);
 

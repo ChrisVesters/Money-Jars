@@ -9,7 +9,6 @@ import java.util.Optional;
 import org.springframework.stereotype.Service;
 
 import com.cvesters.moneyjars.common.bdo.PagedResult;
-import com.cvesters.moneyjars.common.exceptions.MissingEntityException;
 import com.cvesters.moneyjars.jar.bdo.JarEntry;
 import com.cvesters.moneyjars.jar.dao.JarEntryDao;
 import com.cvesters.moneyjars.jar.dao.JarEntryQueryDao;
@@ -33,11 +32,10 @@ public class JarEntryStorageGateway {
 		return repository.existsByJarId(jarId);
 	}
 
-	public JarEntry getByJarIdAndTransactionId(final long jarId,
+	public Optional<JarEntry> findByJarIdAndTransactionId(final long jarId,
 			final long transactionId) {
 		return repository.findByJarIdAndTransactionId(jarId, transactionId)
-				.map(JarEntryDao::toBdo)
-				.orElseThrow(MissingEntityException::new);
+				.map(JarEntryDao::toBdo);
 	}
 
 	public Optional<JarEntry> findBefore(final long jarId,

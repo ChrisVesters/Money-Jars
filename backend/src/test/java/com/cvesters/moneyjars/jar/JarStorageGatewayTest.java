@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import java.util.List;
@@ -15,7 +16,6 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
 
-import com.cvesters.moneyjars.common.exceptions.MissingEntityException;
 import com.cvesters.moneyjars.jar.bdo.Jar;
 import com.cvesters.moneyjars.jar.dao.JarDao;
 
@@ -43,7 +43,7 @@ class JarStorageGatewayTest {
 	}
 
 	@Nested
-	class Get {
+	class Find {
 
 		@Test
 		void success() {
@@ -53,17 +53,18 @@ class JarStorageGatewayTest {
 
 			when(repository.findById(JAR.getId())).thenReturn(Optional.of(dao));
 
-			final Jar result = gateway.get(JAR.getId());
+			final Optional<Jar> result = gateway.find(JAR.getId());
 
-			assertThat(result).isSameAs(bdo);
+			assertThat(result).containsSame(bdo);
 		}
 
 		@Test
-		void missingEntity() {
+		void notFound() {
 			when(repository.findById(JAR.getId())).thenReturn(Optional.empty());
 
-			assertThatThrownBy(() -> gateway.get(JAR.getId()))
-					.isInstanceOf(MissingEntityException.class);
+			final Optional<Jar> result = gateway.find(JAR.getId());
+
+			assertThat(result).isEmpty();
 		}
 	}
 
@@ -146,9 +147,37 @@ class JarStorageGatewayTest {
 
 		@Test
 		void success() {
-			gateway.delete(JAR.getId());
+			final Jar jar = mock();
+			when(jar.getId()).thenReturn(JAR.getId());
 
-			verify(repository).deleteById(JAR.getId());
+			final JarDao existing = mock();
+			when(repository.findById(JAR.getId()))
+					.thenReturn(Optional.of(existing));
+
+			gateway.delete(jar);
+
+			verify(repository).delete(existing);
+		}
+
+		@Test
+		void notFound() {
+			final Jar jar = mock();
+			when(jar.getId()).thenReturn(JAR.getId());
+
+			when(repository.findById(JAR.getId()))
+					.thenReturn(Optional.empty());
+
+			assertThatThrownBy(() -> gateway.delete(jar))
+					.isInstanceOf(IllegalArgumentException.class);
+
+			verify(repository).findById(JAR.getId());
+			verifyNoMoreInteractions(repository);
+		}
+
+		@Test
+		void jarNull() {
+			assertThatThrownBy(() -> gateway.delete(null))
+					.isInstanceOf(NullPointerException.class);
 		}
 	}
 }

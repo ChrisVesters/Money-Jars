@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import java.util.List;
@@ -17,7 +18,6 @@ import org.mockito.InOrder;
 
 import com.cvesters.moneyjars.account.bdo.Account;
 import com.cvesters.moneyjars.account.dao.AccountDao;
-import com.cvesters.moneyjars.common.exceptions.MissingEntityException;
 
 class AccountStorageGatewayTest {
 
@@ -44,7 +44,7 @@ class AccountStorageGatewayTest {
 	}
 
 	@Nested
-	class Get {
+	class Find {
 
 		@Test
 		void success() {
@@ -55,18 +55,19 @@ class AccountStorageGatewayTest {
 			when(repository.findById(ACCOUNT.getId()))
 					.thenReturn(Optional.of(dao));
 
-			final Account result = gateway.get(ACCOUNT.getId());
+			final Optional<Account> result = gateway.find(ACCOUNT.getId());
 
-			assertThat(result).isSameAs(bdo);
+			assertThat(result).containsSame(bdo);
 		}
 
 		@Test
-		void missingEntity() {
+		void notFound() {
 			when(repository.findById(ACCOUNT.getId()))
 					.thenReturn(Optional.empty());
 
-			assertThatThrownBy(() -> gateway.get(ACCOUNT.getId()))
-					.isInstanceOf(MissingEntityException.class);
+			final Optional<Account> result = gateway.find(ACCOUNT.getId());
+
+			assertThat(result).isEmpty();
 		}
 	}
 
@@ -150,9 +151,37 @@ class AccountStorageGatewayTest {
 
 		@Test
 		void success() {
-			gateway.delete(ACCOUNT.getId());
+			final Account account = mock();
+			when(account.getId()).thenReturn(ACCOUNT.getId());
 
-			verify(repository).deleteById(ACCOUNT.getId());
+			final AccountDao existing = mock();
+			when(repository.findById(ACCOUNT.getId()))
+					.thenReturn(Optional.of(existing));
+
+			gateway.delete(account);
+
+			verify(repository).delete(existing);
+		}
+
+		@Test
+		void notFound() {
+			final Account account = mock();
+			when(account.getId()).thenReturn(ACCOUNT.getId());
+
+			when(repository.findById(ACCOUNT.getId()))
+					.thenReturn(Optional.empty());
+
+			assertThatThrownBy(() -> gateway.delete(account))
+					.isInstanceOf(IllegalArgumentException.class);
+
+			verify(repository).findById(ACCOUNT.getId());
+			verifyNoMoreInteractions(repository);
+		}
+
+		@Test
+		void accountNull() {
+			assertThatThrownBy(() -> gateway.delete(null))
+					.isInstanceOf(NullPointerException.class);
 		}
 	}
 }

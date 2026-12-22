@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import java.util.List;
@@ -17,7 +18,6 @@ import org.mockito.InOrder;
 
 import com.cvesters.moneyjars.budget.bdo.Budget;
 import com.cvesters.moneyjars.budget.dao.BudgetDao;
-import com.cvesters.moneyjars.common.exceptions.MissingEntityException;
 
 class BudgetStorageGatewayTest {
 
@@ -44,7 +44,7 @@ class BudgetStorageGatewayTest {
 	}
 
 	@Nested
-	class Get {
+	class Find {
 
 		@Test
 		void success() {
@@ -54,18 +54,19 @@ class BudgetStorageGatewayTest {
 			when(repository.findById(BUDGET.getId()))
 					.thenReturn(Optional.of(dao));
 
-			final Budget result = gateway.get(BUDGET.getId());
+			final Optional<Budget> result = gateway.find(BUDGET.getId());
 
-			assertThat(result).isSameAs(bdo);
+			assertThat(result).containsSame(bdo);
 		}
 
 		@Test
-		void missingEntity() {
+		void notFound() {
 			when(repository.findById(BUDGET.getId()))
 					.thenReturn(Optional.empty());
 
-			assertThatThrownBy(() -> gateway.get(BUDGET.getId()))
-					.isInstanceOf(MissingEntityException.class);
+			final Optional<Budget> result = gateway.find(BUDGET.getId());
+
+			assertThat(result).isEmpty();
 		}
 	}
 
@@ -151,9 +152,37 @@ class BudgetStorageGatewayTest {
 
 		@Test
 		void success() {
-			gateway.delete(BUDGET.getId());
+			final Budget budget = mock();
+			when(budget.getId()).thenReturn(BUDGET.getId());
 
-			verify(repository).deleteById(BUDGET.getId());
+			final BudgetDao existing = mock();
+			when(repository.findById(BUDGET.getId()))
+					.thenReturn(Optional.of(existing));
+
+			gateway.delete(budget);
+
+			verify(repository).delete(existing);
+		}
+
+		@Test
+		void notFound() {
+			final Budget budget = mock();
+			when(budget.getId()).thenReturn(BUDGET.getId());
+
+			when(repository.findById(BUDGET.getId()))
+					.thenReturn(Optional.empty());
+
+			assertThatThrownBy(() -> gateway.delete(budget))
+					.isInstanceOf(IllegalArgumentException.class);
+
+			verify(repository).findById(BUDGET.getId());
+			verifyNoMoreInteractions(repository);
+		}
+
+		@Test
+		void budgetNull() {
+			assertThatThrownBy(() -> gateway.delete(null))
+					.isInstanceOf(NullPointerException.class);
 		}
 	}
 }

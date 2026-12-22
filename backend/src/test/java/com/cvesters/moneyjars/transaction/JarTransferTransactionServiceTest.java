@@ -9,27 +9,58 @@ import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.Optional;
 
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
 
+import com.cvesters.moneyjars.common.exceptions.MissingEntityException;
 import com.cvesters.moneyjars.jar.JarEntryService;
+import com.cvesters.moneyjars.jar.JarService;
 import com.cvesters.moneyjars.transaction.bdo.JarTransferTransaction;
 import com.cvesters.moneyjars.transaction.bdo.JarTransferTransactionAction;
 
 class JarTransferTransactionServiceTest {
 
 	private final TransactionSequenceService sequenceService = mock();
+	private final JarService jarService = mock();
 	private final JarEntryService jarEntryService = mock();
 	private final JarTransferTransactionStorageGateway storage = mock();
 
 	private final JarTransferTransactionService service = new JarTransferTransactionService(
-			sequenceService, jarEntryService, storage);
+			sequenceService, jarService, jarEntryService, storage);
+
+	@Nested
+	class Get {
+
+		private static final TestJarTransferTransaction TRANSACTION = TestJarTransferTransaction.CAR_SAVINGS;
+
+		@Test
+		void success() {
+			final JarTransferTransaction expected = mock();
+			when(storage.find(TRANSACTION.getId()))
+					.thenReturn(Optional.of(expected));
+
+			final var result = service.get(TRANSACTION.getId());
+
+			assertThat(result).isSameAs(expected);
+		}
+
+		@Test
+		void notFound() {
+			when(storage.find(TRANSACTION.getId()))
+					.thenReturn(Optional.empty());
+
+			assertThatThrownBy(() -> service.get(TRANSACTION.getId()))
+					.isInstanceOf(MissingEntityException.class);
+		}
+	}
 
 	@Nested
 	class Create {
@@ -61,6 +92,11 @@ class JarTransferTransactionServiceTest {
 				return true;
 			}))).thenReturn(created);
 
+			when(jarService.get(sourceJarId))
+					.thenReturn(TRANSACTION.getSourceJar().bdo());
+			when(jarService.get(targetJarId))
+					.thenReturn(TRANSACTION.getTargetJar().bdo());
+
 			final var result = service.create(action);
 
 			assertThat(result).isSameAs(created);
@@ -68,9 +104,43 @@ class JarTransferTransactionServiceTest {
 		}
 
 		@Test
+		void sourceJarNotFound() {
+			final var action = createAction();
+			when(jarService.get(TRANSACTION.getSourceJar().getId()))
+					.thenThrow(MissingEntityException.class);
+
+			assertThatThrownBy(() -> service.create(action))
+					.isInstanceOf(MissingEntityException.class);
+
+			verifyNoInteractions(sequenceService, storage, jarEntryService);
+		}
+
+		@Test
+		void targetJarNotFound() {
+			final var action = createAction();
+			when(jarService.get(TRANSACTION.getSourceJar().getId()))
+					.thenReturn(TRANSACTION.getSourceJar().bdo());
+			when(jarService.get(TRANSACTION.getTargetJar().getId()))
+					.thenThrow(MissingEntityException.class);
+
+			assertThatThrownBy(() -> service.create(action))
+					.isInstanceOf(MissingEntityException.class);
+
+			verifyNoInteractions(sequenceService, storage, jarEntryService);
+		}
+
+		@Test
 		void actionNull() {
 			assertThatThrownBy(() -> service.create(null))
 					.isInstanceOf(NullPointerException.class);
+		}
+
+		private static JarTransferTransactionAction.Create createAction() {
+			return new JarTransferTransactionAction.Create(
+					TRANSACTION.getDate(), TRANSACTION.getAmount(),
+					TRANSACTION.getDescription(),
+					TRANSACTION.getSourceJar().getId(),
+					TRANSACTION.getTargetJar().getId());
 		}
 	}
 
@@ -95,15 +165,20 @@ class JarTransferTransactionServiceTest {
 			when(existing.getDate()).thenReturn(date);
 
 			final JarTransferTransaction updated = mock();
-			when(storage.get(id)).thenReturn(existing);
+			when(storage.find(id)).thenReturn(Optional.of(existing));
 			when(storage.update(existing)).thenReturn(updated);
+
+			when(jarService.get(sourceJarId))
+					.thenReturn(TRANSACTION.getSourceJar().bdo());
+			when(jarService.get(targetJarId))
+					.thenReturn(TRANSACTION.getTargetJar().bdo());
 
 			final var result = service.update(id, action);
 
 			assertThat(result).isSameAs(updated);
 
 			final InOrder inOrder = inOrder(storage, jarEntryService, existing);
-			inOrder.verify(storage).get(id);
+			inOrder.verify(storage).find(id);
 			inOrder.verify(jarEntryService).delete(existing);
 			inOrder.verify(existing).setAmount(amount);
 			inOrder.verify(existing).setDescription(description);
@@ -136,15 +211,20 @@ class JarTransferTransactionServiceTest {
 			when(sequenceService.getNextSequence(date)).thenReturn(4);
 
 			final JarTransferTransaction updated = mock();
-			when(storage.get(id)).thenReturn(existing);
+			when(storage.find(id)).thenReturn(Optional.of(existing));
 			when(storage.update(existing)).thenReturn(updated);
+
+			when(jarService.get(sourceJarId))
+					.thenReturn(TRANSACTION.getSourceJar().bdo());
+			when(jarService.get(targetJarId))
+					.thenReturn(TRANSACTION.getTargetJar().bdo());
 
 			final var result = service.update(id, action);
 
 			assertThat(result).isSameAs(updated);
 
 			final InOrder inOrder = inOrder(storage, jarEntryService, existing);
-			inOrder.verify(storage).get(id);
+			inOrder.verify(storage).find(id);
 			inOrder.verify(jarEntryService).delete(existing);
 			inOrder.verify(existing).setDate(date);
 			inOrder.verify(existing).setSequence(4);
@@ -157,11 +237,55 @@ class JarTransferTransactionServiceTest {
 		}
 
 		@Test
+		void sourceJarNotFound() {
+			final long id = TRANSACTION.getId();
+			final var action = updateAction();
+
+			final JarTransferTransaction existing = mock();
+			when(storage.find(id)).thenReturn(Optional.of(existing));
+			when(jarService.get(TRANSACTION.getSourceJar().getId()))
+					.thenThrow(MissingEntityException.class);
+
+			assertThatThrownBy(() -> service.update(id, action))
+					.isInstanceOf(MissingEntityException.class);
+
+			verifyNoInteractions(sequenceService, jarEntryService);
+			verify(storage, never()).update(existing);
+		}
+
+		@Test
+		void targetJarNotFound() {
+			final long id = TRANSACTION.getId();
+			final var action = updateAction();
+
+			final JarTransferTransaction existing = mock();
+			when(storage.find(id)).thenReturn(Optional.of(existing));
+			when(jarService.get(TRANSACTION.getSourceJar().getId()))
+					.thenReturn(TRANSACTION.getSourceJar().bdo());
+			when(jarService.get(TRANSACTION.getTargetJar().getId()))
+					.thenThrow(MissingEntityException.class);
+
+			assertThatThrownBy(() -> service.update(id, action))
+					.isInstanceOf(MissingEntityException.class);
+
+			verifyNoInteractions(sequenceService, jarEntryService);
+			verify(storage, never()).update(existing);
+		}
+
+		@Test
 		void actionNull() {
 			final long id = TRANSACTION.getId();
 
 			assertThatThrownBy(() -> service.update(id, null))
 					.isInstanceOf(NullPointerException.class);
+		}
+
+		private static JarTransferTransactionAction.Update updateAction() {
+			return new JarTransferTransactionAction.Update(
+					TRANSACTION.getDate(), TRANSACTION.getAmount(),
+					TRANSACTION.getDescription(),
+					TRANSACTION.getSourceJar().getId(),
+					TRANSACTION.getTargetJar().getId());
 		}
 	}
 
@@ -175,12 +299,12 @@ class JarTransferTransactionServiceTest {
 			final long id = TRANSACTION.getId();
 
 			final JarTransferTransaction existing = mock();
-			when(storage.get(id)).thenReturn(existing);
+			when(storage.find(id)).thenReturn(Optional.of(existing));
 
 			service.delete(id);
 
 			final InOrder inOrder = inOrder(storage, jarEntryService);
-			inOrder.verify(storage).get(id);
+			inOrder.verify(storage).find(id);
 			inOrder.verify(jarEntryService).delete(existing);
 			inOrder.verify(storage).delete(existing);
 		}

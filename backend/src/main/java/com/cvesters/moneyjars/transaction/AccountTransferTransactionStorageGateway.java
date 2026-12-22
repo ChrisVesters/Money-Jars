@@ -1,10 +1,10 @@
 package com.cvesters.moneyjars.transaction;
 
 import java.util.Objects;
+import java.util.Optional;
 
 import org.springframework.stereotype.Service;
 
-import com.cvesters.moneyjars.common.exceptions.MissingEntityException;
 import com.cvesters.moneyjars.transaction.bdo.AccountTransferTransaction;
 import com.cvesters.moneyjars.transaction.dao.AccountTransferTransactionDao;
 
@@ -18,10 +18,9 @@ public class AccountTransferTransactionStorageGateway {
 		this.repository = repository;
 	}
 
-	public AccountTransferTransaction get(final long id) {
+	public Optional<AccountTransferTransaction> find(final long id) {
 		return repository.findById(id)
-				.map(AccountTransferTransactionDao::toBdo)
-				.orElseThrow(MissingEntityException::new);
+				.map(AccountTransferTransactionDao::toBdo);
 	}
 
 	public AccountTransferTransaction create(
@@ -40,7 +39,7 @@ public class AccountTransferTransactionStorageGateway {
 
 		final AccountTransferTransactionDao dao = repository
 				.findById(transaction.getId())
-				.orElseThrow(MissingEntityException::new);
+				.orElseThrow(IllegalArgumentException::new);
 		dao.updateWith(transaction);
 		final AccountTransferTransactionDao updated = repository.save(dao);
 
@@ -52,7 +51,7 @@ public class AccountTransferTransactionStorageGateway {
 
 		final AccountTransferTransactionDao dao = repository
 				.findById(transaction.getId())
-				.orElseThrow(MissingEntityException::new);
+				.orElseThrow(IllegalArgumentException::new);
 		repository.delete(dao);
 	}
 }

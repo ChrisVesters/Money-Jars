@@ -24,7 +24,6 @@ import org.mockito.MockedStatic;
 import org.springframework.data.jpa.domain.Specification;
 
 import com.cvesters.moneyjars.category.TestCategory;
-import com.cvesters.moneyjars.common.exceptions.MissingEntityException;
 import com.cvesters.moneyjars.transaction.bdo.PaymentTransaction;
 import com.cvesters.moneyjars.transaction.bdo.PaymentTransactionCategoryTotal;
 import com.cvesters.moneyjars.transaction.bdo.PaymentTransactionFilter;
@@ -142,7 +141,7 @@ class PaymentTransactionStorageGatewayTest {
 	}
 
 	@Nested
-	class Get {
+	class Find {
 
 		@Test
 		void success() {
@@ -153,9 +152,9 @@ class PaymentTransactionStorageGatewayTest {
 			when(repository.findById(TRANSACTION.getId()))
 					.thenReturn(Optional.of(dao));
 
-			final var result = gateway.get(TRANSACTION.getId());
+			final var result = gateway.find(TRANSACTION.getId());
 
-			assertThat(result).isSameAs(bdo);
+			assertThat(result).containsSame(bdo);
 		}
 
 		@Test
@@ -163,8 +162,9 @@ class PaymentTransactionStorageGatewayTest {
 			final long id = TRANSACTION.getId();
 			when(repository.findById(id)).thenReturn(Optional.empty());
 
-			assertThatThrownBy(() -> gateway.get(id))
-					.isInstanceOf(MissingEntityException.class);
+			final var result = gateway.find(id);
+
+			assertThat(result).isEmpty();
 		}
 	}
 
@@ -244,7 +244,7 @@ class PaymentTransactionStorageGatewayTest {
 			when(update.getId()).thenReturn(TRANSACTION.getId());
 
 			assertThatThrownBy(() -> gateway.update(update))
-					.isInstanceOf(MissingEntityException.class);
+					.isInstanceOf(IllegalArgumentException.class);
 		}
 
 		@Test
@@ -280,7 +280,7 @@ class PaymentTransactionStorageGatewayTest {
 			when(transaction.getId()).thenReturn(TRANSACTION.getId());
 
 			assertThatThrownBy(() -> gateway.delete(transaction))
-					.isInstanceOf(MissingEntityException.class);
+					.isInstanceOf(IllegalArgumentException.class);
 
 			verify(repository, never()).delete(any());
 		}

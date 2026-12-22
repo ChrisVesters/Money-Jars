@@ -579,8 +579,8 @@ class JarEntryServiceTest {
 			final JarEntry entry = mock();
 			when(entry.getAmount()).thenReturn(TRANSACTION.getAmount());
 
-			when(gateway.getByJarIdAndTransactionId(jarId, TRANSACTION.getId()))
-					.thenReturn(entry);
+			when(gateway.findByJarIdAndTransactionId(jarId,
+					TRANSACTION.getId())).thenReturn(Optional.of(entry));
 			when(gateway.getAllAfter(jarId, date, sequence))
 					.thenReturn(Collections.emptyList());
 
@@ -606,8 +606,8 @@ class JarEntryServiceTest {
 			final JarEntry next2 = mock();
 			final List<JarEntry> nextEntries = List.of(next1, next2);
 
-			when(gateway.getByJarIdAndTransactionId(jarId, TRANSACTION.getId()))
-					.thenReturn(entry);
+			when(gateway.findByJarIdAndTransactionId(jarId,
+					TRANSACTION.getId())).thenReturn(Optional.of(entry));
 			when(gateway.getAllAfter(jarId, date, sequence))
 					.thenReturn(nextEntries);
 
@@ -639,8 +639,8 @@ class JarEntryServiceTest {
 			final JarEntry next2 = mock();
 			final List<JarEntry> nextEntries = List.of(next1, next2);
 
-			when(gateway.getByJarIdAndTransactionId(jarId,
-					testTransaction.getId())).thenReturn(entry);
+			when(gateway.findByJarIdAndTransactionId(jarId,
+					testTransaction.getId())).thenReturn(Optional.of(entry));
 			when(gateway.getAllAfter(jarId, date, sequence))
 					.thenReturn(nextEntries);
 
@@ -684,12 +684,12 @@ class JarEntryServiceTest {
 			final JarEntry targetEntry = mock();
 			when(targetEntry.getAmount()).thenReturn(TRANSACTION.getAmount());
 
-			when(gateway.getByJarIdAndTransactionId(sourceJarId,
-					TRANSACTION.getId())).thenReturn(sourceEntry);
+			when(gateway.findByJarIdAndTransactionId(sourceJarId,
+					TRANSACTION.getId())).thenReturn(Optional.of(sourceEntry));
 			when(gateway.getAllAfter(sourceJarId, date, sequence))
 					.thenReturn(Collections.emptyList());
-			when(gateway.getByJarIdAndTransactionId(targetJarId,
-					TRANSACTION.getId())).thenReturn(targetEntry);
+			when(gateway.findByJarIdAndTransactionId(targetJarId,
+					TRANSACTION.getId())).thenReturn(Optional.of(targetEntry));
 			when(gateway.getAllAfter(targetJarId, date, sequence))
 					.thenReturn(Collections.emptyList());
 
@@ -726,12 +726,12 @@ class JarEntryServiceTest {
 			final List<JarEntry> targetNextEntries = List.of(targetNext1,
 					targetNext2);
 
-			when(gateway.getByJarIdAndTransactionId(sourceJarId,
-					TRANSACTION.getId())).thenReturn(sourceEntry);
+			when(gateway.findByJarIdAndTransactionId(sourceJarId,
+					TRANSACTION.getId())).thenReturn(Optional.of(sourceEntry));
 			when(gateway.getAllAfter(sourceJarId, date, sequence))
 					.thenReturn(sourceNextEntries);
-			when(gateway.getByJarIdAndTransactionId(targetJarId,
-					TRANSACTION.getId())).thenReturn(targetEntry);
+			when(gateway.findByJarIdAndTransactionId(targetJarId,
+					TRANSACTION.getId())).thenReturn(Optional.of(targetEntry));
 			when(gateway.getAllAfter(targetJarId, date, sequence))
 					.thenReturn(targetNextEntries);
 

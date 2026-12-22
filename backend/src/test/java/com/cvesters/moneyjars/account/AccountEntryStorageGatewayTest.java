@@ -28,7 +28,6 @@ import com.cvesters.moneyjars.account.bdo.AccountEntry;
 import com.cvesters.moneyjars.account.dao.AccountEntryDao;
 import com.cvesters.moneyjars.account.dao.AccountEntryQueryDao;
 import com.cvesters.moneyjars.common.bdo.PagedResult;
-import com.cvesters.moneyjars.common.exceptions.MissingEntityException;
 import com.cvesters.moneyjars.transaction.TransactionStorageGateway;
 import com.cvesters.moneyjars.transaction.bdo.Transaction;
 import com.cvesters.moneyjars.transaction.bdo.TransactionSearch;
@@ -68,7 +67,7 @@ class AccountEntryStorageGatewayTest {
 	}
 
 	@Nested
-	class GetByAccountIdAndTransactionId {
+	class FindByAccountIdAndTransactionId {
 
 		@Test
 		public void found() {
@@ -82,10 +81,10 @@ class AccountEntryStorageGatewayTest {
 			when(repository.findByAccountIdAndTransactionId(accountId,
 					transactionId)).thenReturn(Optional.of(dao));
 
-			final AccountEntry result = gateway
-					.getByAccountIdAndTransactionId(accountId, transactionId);
+			final Optional<AccountEntry> result = gateway
+					.findByAccountIdAndTransactionId(accountId, transactionId);
 
-			assertThat(result).isSameAs(bdo);
+			assertThat(result).containsSame(bdo);
 		}
 
 		@Test
@@ -96,9 +95,10 @@ class AccountEntryStorageGatewayTest {
 			when(repository.findByAccountIdAndTransactionId(accountId,
 					transactionId)).thenReturn(Optional.empty());
 
-			assertThatThrownBy(() -> gateway
-					.getByAccountIdAndTransactionId(accountId, transactionId))
-							.isInstanceOf(MissingEntityException.class);
+			final Optional<AccountEntry> result = gateway
+					.findByAccountIdAndTransactionId(accountId, transactionId);
+
+			assertThat(result).isEmpty();
 		}
 	}
 

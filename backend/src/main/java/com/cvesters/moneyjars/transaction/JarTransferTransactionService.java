@@ -8,7 +8,10 @@ import jakarta.transaction.Transactional;
 
 import org.springframework.stereotype.Service;
 
+import com.cvesters.moneyjars.common.exceptions.MissingEntityException;
 import com.cvesters.moneyjars.jar.JarEntryService;
+import com.cvesters.moneyjars.jar.JarService;
+import com.cvesters.moneyjars.jar.bdo.Jar;
 import com.cvesters.moneyjars.transaction.bdo.JarTransferTransaction;
 import com.cvesters.moneyjars.transaction.bdo.JarTransferTransactionAction;
 
@@ -16,17 +19,24 @@ import com.cvesters.moneyjars.transaction.bdo.JarTransferTransactionAction;
 public class JarTransferTransactionService {
 
 	private final TransactionSequenceService sequenceService;
+	private final JarService jarService;
 	private final JarEntryService jarEntryService;
 
 	private final JarTransferTransactionStorageGateway storage;
 
 	public JarTransferTransactionService(
 			final TransactionSequenceService sequenceService,
+			final JarService jarService,
 			final JarEntryService jarEntryService,
 			final JarTransferTransactionStorageGateway storage) {
 		this.sequenceService = sequenceService;
+		this.jarService = jarService;
 		this.jarEntryService = jarEntryService;
 		this.storage = storage;
+	}
+
+	public JarTransferTransaction get(final long id) {
+		return storage.find(id).orElseThrow(MissingEntityException::new);
 	}
 
 	@Transactional
@@ -34,13 +44,16 @@ public class JarTransferTransactionService {
 			final JarTransferTransactionAction.Create action) {
 		Objects.requireNonNull(action);
 
+		final Jar sourceJar = jarService.get(action.sourceJarId());
+		final Jar targetJar = jarService.get(action.targetJarId());
+
 		final LocalDate date = action.date();
 		final int sequence = sequenceService.getNextSequence(date);
 
 		final BigDecimal amount = action.amount();
 		final String description = action.description();
-		final long sourceJarId = action.sourceJarId();
-		final long targetJarId = action.targetJarId();
+		final long sourceJarId = sourceJar.getId();
+		final long targetJarId = targetJar.getId();
 
 		final var transaction = new JarTransferTransaction(date, sequence,
 				amount, description, sourceJarId, targetJarId);
@@ -56,7 +69,10 @@ public class JarTransferTransactionService {
 			final JarTransferTransactionAction.Update action) {
 		Objects.requireNonNull(action);
 
-		final JarTransferTransaction transaction = storage.get(id);
+		final JarTransferTransaction transaction = get(id);
+		final Jar sourceJar = jarService.get(action.sourceJarId());
+		final Jar targetJar = jarService.get(action.targetJarId());
+
 		jarEntryService.delete(transaction);
 
 		final LocalDate currentDate = transaction.getDate();
@@ -69,8 +85,8 @@ public class JarTransferTransactionService {
 
 		transaction.setAmount(action.amount());
 		transaction.setDescription(action.description());
-		transaction.setSourceJarId(action.sourceJarId());
-		transaction.setTargetJarId(action.targetJarId());
+		transaction.setSourceJarId(sourceJar.getId());
+		transaction.setTargetJarId(targetJar.getId());
 
 		final JarTransferTransaction updated = storage.update(transaction);
 		jarEntryService.create(updated);
@@ -80,7 +96,7 @@ public class JarTransferTransactionService {
 
 	@Transactional
 	public void delete(final long id) {
-		final JarTransferTransaction transaction = storage.get(id);
+		final JarTransferTransaction transaction = get(id);
 		jarEntryService.delete(transaction);
 		storage.delete(transaction);
 	}

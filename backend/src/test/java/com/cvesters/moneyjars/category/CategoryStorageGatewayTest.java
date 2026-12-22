@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import java.util.List;
@@ -17,7 +18,6 @@ import org.mockito.InOrder;
 
 import com.cvesters.moneyjars.category.bdo.Category;
 import com.cvesters.moneyjars.category.dao.CategoryDao;
-import com.cvesters.moneyjars.common.exceptions.MissingEntityException;
 
 class CategoryStorageGatewayTest {
 
@@ -44,7 +44,7 @@ class CategoryStorageGatewayTest {
 	}
 
 	@Nested
-	class Get {
+	class Find {
 
 		@Test
 		void success() {
@@ -55,18 +55,19 @@ class CategoryStorageGatewayTest {
 			when(repository.findById(CATEGORY.getId()))
 					.thenReturn(Optional.of(dao));
 
-			final Category result = gateway.get(CATEGORY.getId());
+			final Optional<Category> result = gateway.find(CATEGORY.getId());
 
-			assertThat(result).isSameAs(bdo);
+			assertThat(result).containsSame(bdo);
 		}
 
 		@Test
-		void missingEntity() {
+		void notFound() {
 			when(repository.findById(CATEGORY.getId()))
 					.thenReturn(Optional.empty());
 
-			assertThatThrownBy(() -> gateway.get(CATEGORY.getId()))
-					.isInstanceOf(MissingEntityException.class);
+			final Optional<Category> result = gateway.find(CATEGORY.getId());
+
+			assertThat(result).isEmpty();
 		}
 	}
 
@@ -150,9 +151,37 @@ class CategoryStorageGatewayTest {
 
 		@Test
 		void success() {
-			gateway.delete(CATEGORY.getId());
+			final Category category = mock();
+			when(category.getId()).thenReturn(CATEGORY.getId());
 
-			verify(repository).deleteById(CATEGORY.getId());
+			final CategoryDao existing = mock();
+			when(repository.findById(CATEGORY.getId()))
+					.thenReturn(Optional.of(existing));
+
+			gateway.delete(category);
+
+			verify(repository).delete(existing);
+		}
+
+		@Test
+		void notFound() {
+			final Category category = mock();
+			when(category.getId()).thenReturn(CATEGORY.getId());
+
+			when(repository.findById(CATEGORY.getId()))
+					.thenReturn(Optional.empty());
+
+			assertThatThrownBy(() -> gateway.delete(category))
+					.isInstanceOf(IllegalArgumentException.class);
+
+			verify(repository).findById(CATEGORY.getId());
+			verifyNoMoreInteractions(repository);
+		}
+
+		@Test
+		void categoryNull() {
+			assertThatThrownBy(() -> gateway.delete(null))
+					.isInstanceOf(NullPointerException.class);
 		}
 	}
 }

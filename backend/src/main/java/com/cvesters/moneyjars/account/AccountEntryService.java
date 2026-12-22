@@ -12,6 +12,7 @@ import org.springframework.stereotype.Service;
 
 import com.cvesters.moneyjars.account.bdo.AccountEntry;
 import com.cvesters.moneyjars.common.bdo.PagedResult;
+import com.cvesters.moneyjars.common.exceptions.MissingEntityException;
 import com.cvesters.moneyjars.transaction.bdo.AccountTransferTransaction;
 import com.cvesters.moneyjars.transaction.bdo.PaymentTransaction;
 import com.cvesters.moneyjars.transaction.bdo.Transaction;
@@ -117,7 +118,8 @@ public class AccountEntryService {
 		final int sequence = transaction.getSequence();
 
 		final AccountEntry entry = gateway
-				.getByAccountIdAndTransactionId(accountId, transactionId);
+				.findByAccountIdAndTransactionId(accountId, transactionId)
+				.orElseThrow(MissingEntityException::new);
 
 		final BigDecimal amount = entry.getAmount().negate();
 

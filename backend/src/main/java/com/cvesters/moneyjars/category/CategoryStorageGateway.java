@@ -2,12 +2,12 @@ package com.cvesters.moneyjars.category;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 
 import org.springframework.stereotype.Service;
 
 import com.cvesters.moneyjars.category.bdo.Category;
 import com.cvesters.moneyjars.category.dao.CategoryDao;
-import com.cvesters.moneyjars.common.exceptions.MissingEntityException;
 
 @Service
 public class CategoryStorageGateway {
@@ -22,10 +22,8 @@ public class CategoryStorageGateway {
 		return repository.findAll().stream().map(CategoryDao::toBdo).toList();
 	}
 
-	public Category get(final long id) {
-		return repository.findById(id)
-				.map(CategoryDao::toBdo)
-				.orElseThrow(MissingEntityException::new);
+	public Optional<Category> find(final long id) {
+		return repository.findById(id).map(CategoryDao::toBdo);
 	}
 
 	public Category create(final Category Category) {
@@ -48,7 +46,11 @@ public class CategoryStorageGateway {
 		return updated.toBdo();
 	}
 
-	public void delete(final long id) {
-		repository.deleteById(id);
+	public void delete(final Category category) {
+		Objects.requireNonNull(category);
+
+		final CategoryDao found = repository.findById(category.getId())
+				.orElseThrow(IllegalArgumentException::new);
+		repository.delete(found);
 	}
 }
